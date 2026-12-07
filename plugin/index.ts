@@ -59,9 +59,11 @@ function formatReport(challenge: ChallengeRecord, rawOutput: string): string {
 
   const nextStep =
     action === "human-solve"
-      ? classification.kind === "ip-ban"
-        ? "This may be manually solvable, though an IP block can persist after a CAPTCHA. Call `crawl_guardian_open`, solve it yourself, then `crawl_guardian_solved`."
-        : "This looks manually solvable. Call `crawl_guardian_open`, solve the challenge yourself, then `crawl_guardian_solved` to continue from the browser."
+      ? classification.kind === "antibot"
+        ? "The crawler's anti-bot detector flagged this page, but the site may still be reachable. Try `read_website` (read-website-fast) on the same URL first. If that also fails, call `crawl_guardian_open` and solve any visible challenge yourself."
+        : classification.kind === "ip-ban"
+          ? "This may be manually solvable, though an IP block can persist after a CAPTCHA. Call `crawl_guardian_open`, solve it yourself, then `crawl_guardian_solved`."
+          : "This looks manually solvable. Call `crawl_guardian_open`, solve the challenge yourself, then `crawl_guardian_solved` to continue from the browser."
       : action === "retry-with-backoff"
         ? "No human needed. Wait and retry with reduced concurrency via `crawl_guardian_retry`."
         : action === "check-credentials"

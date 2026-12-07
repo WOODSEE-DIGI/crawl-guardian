@@ -56,6 +56,10 @@ bun test
 bun run check
 ```
 
+## Observed behaviour
+
+A real test against `https://publicintegrity.org.au/lobbyist-register/` returned Firecrawl's `document_antibot` error. The hook reported it as anti-bot protection with the offending URL and offered the manual handoff. The page loaded normally in the user's browser with no CAPTCHA, and `read_website` (read-website-fast) fetched it successfully. Upstream anti-bot signals can be conservative; the report now recommends trying another crawler tool before opening the browser.
+
 ## Limits and notes
 
 - Challenge records are in memory only; they disappear when the OpenCode service restarts. This avoids persisting URLs that may contain session tokens.
