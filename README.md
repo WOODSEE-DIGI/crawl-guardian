@@ -63,3 +63,7 @@ bun run check
 - Detection is heuristic. It deliberately requires a web/crawler tool name (or an explicit HTTP status) so reading source code that mentions "captcha" does not trigger it. False positives/negatives should be fixed in `src/classifier.ts` with a test.
 - The human-solve path depends on the agent using `browse` or Playwright to capture the page after the user marks it solved; a fully self-contained dedicated browser profile is a possible next step.
 - Nothing here bypasses a paywall, logs in for you, or solves a CAPTCHA programmatically.
+
+## License
+
+PolyForm Noncommercial 1.0.0. See [LICENSE](LICENSE).
