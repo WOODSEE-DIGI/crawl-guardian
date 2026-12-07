@@ -73,7 +73,8 @@ const BORDER_EXPRESSION = `(() => {
 
 /** Exact tool calls the agent can run to show a bordered challenge tab with a Continue button. */
 export function handoffPlan(challenge: ChallengeRecord): string {
-  const url = challenge.url ?? "";
+  const url = challenge.url;
+  if (!url) return "No URL was found for this challenge; inspect the raw output and ask the user for the URL.";
   const message = `CRAWL GUARDIAN (${challenge.classification.title}): ${url}. Solve any visible challenge yourself, then press Continue.`;
   return [
     "Structured handoff — shows an alert banner/border and a Continue button:",

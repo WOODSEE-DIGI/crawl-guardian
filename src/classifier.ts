@@ -221,9 +221,10 @@ export function classify(input: ClassifyInput): Classification {
   const tool = String(input.tool ?? "");
   const output = String(input.output ?? "");
   const toolLower = tool.toLowerCase();
-  // A handoff outcome ("continued"/"timeout") is a human-interaction result,
-  // not a crawler failure, even though it comes from a browse tool.
-  if (/(^|_)handoff$/.test(toolLower)) return noBlock(findUrl(input.args));
+  // browse_* are browser-control tools (tabs, eval, handoff). Their operational
+  // errors are UI/transport results, not crawler blocks, even though browse can
+  // be used to fetch a page.
+  if (toolLower.startsWith("browse_")) return noBlock(findUrl(input.args));
   const webTool = WEB_TOOL.test(toolLower);
   const url = safeUrl(findUrl(input.args) ?? findUrl(output));
 
