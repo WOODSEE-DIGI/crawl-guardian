@@ -58,6 +58,19 @@ describe("classify", () => {
     expect(result.humanSolvable).toBe(false);
   });
 
+  test("classifies Firecrawl document_antibot as anti-bot, not a timeout", () => {
+    const result = classify({
+      tool: "firecrawl-mcp_firecrawl_scrape",
+      args: { url: "https://publicintegrity.org.au/lobbyist-register/" },
+      output:
+        "Tool 'firecrawl_scrape' execution failed: Scrape aborted after exceeding retry limit (document_antibot).",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("antibot");
+    expect(result.recommendedAction).toBe("human-solve");
+    expect(result.humanSolvable).toBe(true);
+  });
+
   test("detects timeouts", () => {
     const result = classify({
       tool: "firecrawl_scrape",

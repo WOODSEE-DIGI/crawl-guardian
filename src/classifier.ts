@@ -6,6 +6,7 @@
  */
 
 export type BlockKind =
+  | "antibot"
   | "captcha"
   | "js-challenge"
   | "rate-limit"
@@ -46,6 +47,12 @@ type Signal = {
 };
 
 const SIGNALS: Signal[] = [
+  {
+    kind: "antibot",
+    pattern: /document[_-]?antibot|anti[_-]?bot|bot detection|detected as a bot|blocked by bot protection/i,
+    label: "Crawler reported anti-bot protection",
+    weight: 0.6,
+  },
   {
     kind: "captcha",
     pattern:
@@ -96,6 +103,7 @@ const SIGNALS: Signal[] = [
 ];
 
 const TITLES: Record<BlockKind, string> = {
+  antibot: "Anti-bot protection detected by crawler",
   captcha: "CAPTCHA challenge",
   "js-challenge": "Browser / JavaScript challenge",
   "rate-limit": "Rate limited",
@@ -107,6 +115,7 @@ const TITLES: Record<BlockKind, string> = {
 };
 
 const ACTIONS: Record<BlockKind, RecommendedAction> = {
+  antibot: "human-solve",
   captcha: "human-solve",
   "js-challenge": "human-solve",
   "rate-limit": "retry-with-backoff",
@@ -117,7 +126,13 @@ const ACTIONS: Record<BlockKind, RecommendedAction> = {
   "unknown-block": "manual-review",
 };
 
-const HUMAN_SOLVABLE = new Set<BlockKind>(["captcha", "js-challenge", "ip-ban", "unknown-block"]);
+const HUMAN_SOLVABLE = new Set<BlockKind>([
+  "antibot",
+  "captcha",
+  "js-challenge",
+  "ip-ban",
+  "unknown-block",
+]);
 
 /** Tools whose results are worth inspecting. Deliberately narrow to avoid false positives. */
 const WEB_TOOL =
