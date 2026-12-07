@@ -49,9 +49,16 @@ type Signal = {
 const SIGNALS: Signal[] = [
   {
     kind: "antibot",
-    pattern: /document[_-]?antibot|anti[_-]?bot|bot detection|detected as a bot|blocked by bot protection/i,
+    pattern:
+      /document[_-]?antibot|anti[_-]?bot|bot detection|detected as a bot|block(?:ed|ing) by bot|blocking automated access|website is blocking|bot protection/i,
     label: "Crawler reported anti-bot protection",
     weight: 0.6,
+  },
+  {
+    kind: "unknown-block",
+    pattern: /all scraping engines failed|engines tried|failed to retrieve|could not retrieve/i,
+    label: "All fetch engines failed",
+    weight: 0.35,
   },
   {
     kind: "captcha",
@@ -231,7 +238,9 @@ export function classify(input: ClassifyInput): Classification {
 
   const hasStatus = /\b(?:401|403|429|500|502|503)\b/.test(output);
   const errorLike =
-    ERROR_PREFIX.test(output) || /\b(?:error|exception):\s/i.test(output.slice(0, 200));
+    ERROR_PREFIX.test(output) ||
+    /\b(?:error|exception):\s/i.test(output.slice(0, 200)) ||
+    /\b(?:execution failed|failed to|failed:|unreachable|cannot retrieve)\b/i.test(output.slice(0, 400));
 
   let confidence = 0;
   for (const entry of perKind.values()) confidence += entry.score;

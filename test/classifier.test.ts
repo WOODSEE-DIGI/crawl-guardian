@@ -71,6 +71,19 @@ describe("classify", () => {
     expect(result.humanSolvable).toBe(true);
   });
 
+  test("classifies 'all scraping engines failed' with blocking language", () => {
+    const result = classify({
+      tool: "firecrawl-mcp_firecrawl_scrape",
+      args: { url: "https://influencetracker.org/download-datasets" },
+      output:
+        "Tool 'firecrawl_scrape' execution failed: All scraping engines failed to retrieve content from this URL. Engines tried: [playwright, fetch]. This usually happens when: (1) The URL is invalid or the page doesn't exist (404), (2) The website is blocking automated access, (3) The website is down or unreachable, (4) The page requires authentication. Double check the URL is correct and accessible in a browser.",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("antibot");
+    expect(result.recommendedAction).toBe("human-solve");
+    expect(result.url).toBe("https://influencetracker.org/download-datasets");
+  });
+
   test("detects timeouts", () => {
     const result = classify({
       tool: "firecrawl_scrape",
