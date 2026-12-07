@@ -28,6 +28,10 @@ Installed tools it applies to include `firecrawl-mcp`, `read-website-fast`, `pla
 | `crawl_guardian_retry` | Backoff/retry plan for rate limits, timeouts, upstream errors |
 | `crawl_guardian_cancel` | Explicitly stop trying that URL |
 
+### Structured handoff
+
+`crawl_guardian_open` now returns exact steps for a browser-based handoff: open the URL in a `browse` tab, draw an orange border and alert banner with `browse.eval`, then call `browse.handoff` with a message and a **Continue** button. When the user presses Continue, the agent re-reads the tab and continues the task. This uses the existing `browse` MCP — no new dependencies. (Sites cannot be iframed into a normal web page because of frame-blocking headers, which is why this uses a real browser tab.)
+
 Classification drives the continuation:
 
 - **CAPTCHA / JS challenge / IP block** → human solves in the browser; content is then captured from that same browser session via the `browse` MCP or Playwright and merged into the crawl.

@@ -20,6 +20,7 @@ import {
 } from "../src/challenges.ts";
 import {
   credentialInstruction,
+  handoffPlan,
   localCaptureInstruction,
   openUrlInBrowser,
   retryInstruction,
@@ -87,7 +88,7 @@ ${evidence}
 ## What you can do
 ${nextStep}
 
-${classification.hardStop ? "This is the only condition where stopping is correct: login or payment required." : "Do not stop at this block. Route around it and continue the original task; only a login or payment wall is a hard stop."}
+${classification.hardStop ? "This is the only condition where stopping is correct: login or payment required." : "Do not stop at this block. Route around it and continue the original task; only a login or payment wall is a hard stop.\n\n`crawl_guardian_open` now returns a structured handoff plan: a browse tab with an alert border/banner and a Continue button (`browse.handoff`)."}
 
 ## Original tool output
 ${excerpt}`;
@@ -112,9 +113,11 @@ function continuationText(challenge: ChallengeRecord): string {
   return [
     `CRAWL GUARDIAN: the previous tool was blocked (${challenge.classification.title}), but this is not a login or payment wall. Do not stop the search.`,
     `1. Fetch ${url} with \`read_website\` (read-website-fast).`,
-    "2. If that fails, call `crawl_guardian_open`. Ask the user to solve ONLY a visible CAPTCHA/browser challenge; if there is none, mark it solved directly.",
-    "3. Capture the content from that browser session (browse or Playwright) and continue the original task.",
+    "2. If that fails, call `crawl_guardian_open`, then run the structured handoff below so the user sees an alert border and a Continue button.",
+    "3. On 'continued', re-read the tab with browse.snapshot/eval and continue the original task.",
     `Challenge ID: \`${challenge.id}\`. A login or payment wall is the only reason to stop.`,
+    "",
+    handoffPlan(challenge),
   ].join("\n");
 }
 
@@ -185,6 +188,8 @@ export default {
                 "If it is a CAPTCHA or browser check, solve it yourself in that tab.",
                 `When done, call \`crawl_guardian_solved\` with challenge ID \`${challenge.id}\`.`,
                 "If you do not want to continue, call `crawl_guardian_cancel`.",
+                "",
+                handoffPlan(challenge),
               ].join("\n"),
               { crawlGuardian: { id: challenge.id, status: "awaiting-human" } },
             );

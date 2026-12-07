@@ -51,6 +51,36 @@ export function localCaptureInstruction(challenge: ChallengeRecord): string {
     "session attached to the same browser profile to capture the rendered content.",
     "Return that content as the result for this step. Do not re-run the blocked",
     "tool for this URL unless the human explicitly asks for a retry.",
+    "",
+    handoffPlan(challenge),
+  ].join("\n");
+}
+
+const BORDER_EXPRESSION = `(() => {
+  const root = document.documentElement;
+  root.style.outline = '8px solid #f59e0b';
+  root.style.outlineOffset = '-8px';
+  const bar = document.createElement('div');
+  bar.textContent = 'CRAWL GUARDIAN: your help is needed here. Solve any challenge, then press Continue.';
+  Object.assign(bar.style, {
+    position: 'fixed', top: '0', left: '0', right: '0', zIndex: '2147483647',
+    background: '#f59e0b', color: '#111111', padding: '10px',
+    font: '600 14px system-ui', textAlign: 'center',
+  });
+  document.body.appendChild(bar);
+  return 'border and alert installed';
+})()`;
+
+/** Exact tool calls the agent can run to show a bordered challenge tab with a Continue button. */
+export function handoffPlan(challenge: ChallengeRecord): string {
+  const url = challenge.url ?? "";
+  const message = `CRAWL GUARDIAN (${challenge.classification.title}): ${url}. Solve any visible challenge yourself, then press Continue.`;
+  return [
+    "Structured handoff — shows an alert banner/border and a Continue button:",
+    `1. browse.navigate({ url: ${JSON.stringify(url)}, group: "crawl-guardian" }) -> tab id`,
+    `2. browse.eval({ tab, expression: ${JSON.stringify(BORDER_EXPRESSION)} })`,
+    `3. browse.handoff({ tab, message: ${JSON.stringify(message)}, timeoutSeconds: 600 })`,
+    "4. If outcome is 'continued', use browse.snapshot({ tab }) / browse.eval to capture the page and continue the task.",
   ].join("\n");
 }
 
