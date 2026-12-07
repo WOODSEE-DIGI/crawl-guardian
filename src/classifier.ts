@@ -220,7 +220,11 @@ function noBlock(url: string | null): Classification {
 export function classify(input: ClassifyInput): Classification {
   const tool = String(input.tool ?? "");
   const output = String(input.output ?? "");
-  const webTool = WEB_TOOL.test(tool.toLowerCase());
+  const toolLower = tool.toLowerCase();
+  // A handoff outcome ("continued"/"timeout") is a human-interaction result,
+  // not a crawler failure, even though it comes from a browse tool.
+  if (/(^|_)handoff$/.test(toolLower)) return noBlock(findUrl(input.args));
+  const webTool = WEB_TOOL.test(toolLower);
   const url = safeUrl(findUrl(input.args) ?? findUrl(output));
 
   // Only crawler/search tools are in scope. Inspecting arbitrary tool output

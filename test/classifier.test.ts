@@ -157,6 +157,15 @@ describe("classify", () => {
     expect(result.isBlock).toBe(false);
   });
 
+  test("does not classify a browse handoff timeout as a crawler block", () => {
+    const result = classify({
+      tool: "browse_handoff",
+      args: { tab: 123, message: "Solve the challenge" },
+      output: '{"outcome":"timeout","tab":123}',
+    });
+    expect(result.isBlock).toBe(false);
+  });
+
   test("classifies a generic web tool error as unknown-block", () => {
     const result = classify({
       tool: "firecrawl_map",
