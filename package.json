@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "bun test",
-    "check": "bun build plugin/index.ts --target=bun --outdir=/dev/null"
+    "check": "bun build plugin/index.ts --target=bun --outdir=\"$TMPDIR/crawl-guardian-check\""
   }
 }
