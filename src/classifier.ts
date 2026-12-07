@@ -31,6 +31,8 @@ export interface Classification {
   url: string | null;
   recommendedAction: RecommendedAction | null;
   humanSolvable: boolean;
+  /** Login/payment walls are the only hard stop (per user policy). */
+  hardStop: boolean;
 }
 
 export interface ClassifyInput {
@@ -133,6 +135,9 @@ const ACTIONS: Record<BlockKind, RecommendedAction> = {
   "unknown-block": "manual-review",
 };
 
+const HARD_STOP =
+  /paywall|subscribe to (?:continue|read)|payment required|login required|log ?in required|sign ?in required|authentication required|please log ?in|please sign ?in|restricted to (?:members|subscribers)|behind a login/i;
+
 const HUMAN_SOLVABLE = new Set<BlockKind>([
   "antibot",
   "captcha",
@@ -208,6 +213,7 @@ function noBlock(url: string | null): Classification {
     url,
     recommendedAction: null,
     humanSolvable: false,
+    hardStop: false,
   };
 }
 
@@ -287,5 +293,6 @@ export function classify(input: ClassifyInput): Classification {
     url,
     recommendedAction: ACTIONS[kind],
     humanSolvable: HUMAN_SOLVABLE.has(kind),
+    hardStop: kind === "auth" || HARD_STOP.test(output),
   };
 }

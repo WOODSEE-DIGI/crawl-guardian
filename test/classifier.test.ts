@@ -56,6 +56,27 @@ describe("classify", () => {
     expect(result.kind).toBe("auth");
     expect(result.recommendedAction).toBe("check-credentials");
     expect(result.humanSolvable).toBe(false);
+    expect(result.hardStop).toBe(true);
+  });
+
+  test("treats a paywall as a hard stop", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com/premium" },
+      output: "Error: payment required — subscribe to continue reading this article",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.hardStop).toBe(true);
+  });
+
+  test("does not treat robots.txt or ToS language as a hard stop", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com/page" },
+      output: "Error: 403 Forbidden — robots.txt disallows bots; terms of service restrict automated access",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.hardStop).toBe(false);
   });
 
   test("classifies Firecrawl document_antibot as anti-bot, not a timeout", () => {

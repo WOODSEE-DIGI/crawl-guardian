@@ -16,6 +16,7 @@ Installed tools it applies to include `firecrawl-mcp`, `read-website-fast`, `pla
 2. The pure classifier in `src/classifier.ts` decides whether the result is a block/challenge, what kind, confidence, evidence, and target URL.
 3. A real block is rewritten into a report: tool, URL, verdict, evidence, challenge ID, and next step. The original output is preserved (truncated) below it.
 4. A challenge record (10-minute TTL, 5-minute dedupe window) is kept in memory.
+5. Unless the failure is a login/payment wall, the plugin injects a rate-limited continuation prompt into the session so the agent routes around the block instead of stopping at the report: try `read_website`, then the visible browser, then continue the original task.
 
 ### Companion tools
 
@@ -66,6 +67,7 @@ A real test against `https://publicintegrity.org.au/lobbyist-register/` returned
 - URL query parameters whose names look sensitive (`key`, `token`, `auth`, `sig`, `session`, etc.) are redacted in reports.
 - Detection is heuristic. It deliberately requires a web/crawler tool name (or an explicit HTTP status) so reading source code that mentions "captcha" does not trigger it. False positives/negatives should be fixed in `src/classifier.ts` with a test.
 - The human-solve path depends on the agent using `browse` or Playwright to capture the page after the user marks it solved; a fully self-contained dedicated browser profile is a possible next step.
+- **Hard stop:** only login/payment walls (and failed MCP credentials) stop the search. Robots.txt and ToS language are reported but do not halt; per user policy the hard stop is login or payment only.
 - Nothing here bypasses a paywall, logs in for you, or solves a CAPTCHA programmatically.
 
 ## License

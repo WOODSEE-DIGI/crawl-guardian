@@ -57,18 +57,19 @@ function formatReport(challenge: ChallengeRecord, rawOutput: string): string {
     ? classification.evidence.map((item) => `  - \`${item}\``).join("\n")
     : "  - (no distinctive pattern matched)";
 
-  const nextStep =
-    action === "human-solve"
+  const nextStep = classification.hardStop
+    ? "HARD STOP: this is a login or payment wall. Do not attempt to bypass it. Stop this URL and tell the user what is gated."
+    : action === "human-solve"
       ? classification.kind === "antibot"
-        ? "The crawler's anti-bot detector flagged this page, but the site may still be reachable. Try `read_website` (read-website-fast) on the same URL first. If that also fails, call `crawl_guardian_open` and solve any visible challenge yourself."
+        ? "Auto-route: try `read_website` (read-website-fast) on the same URL first. If that fails, call `crawl_guardian_open`; solve only a visible challenge yourself, then `crawl_guardian_solved` and capture the page from that browser session. Keep going until you have the content or hit a login/payment wall."
         : classification.kind === "ip-ban"
-          ? "This may be manually solvable, though an IP block can persist after a CAPTCHA. Call `crawl_guardian_open`, solve it yourself, then `crawl_guardian_solved`."
-          : "This looks manually solvable. Call `crawl_guardian_open`, solve the challenge yourself, then `crawl_guardian_solved` to continue from the browser."
+          ? "Auto-route: try `read_website` first, then `crawl_guardian_open`. An IP block may persist after a CAPTCHA; if it does, stop and report."
+          : "Auto-route: try `read_website` first, then `crawl_guardian_open` if a real challenge appears. Solve it manually and continue from the browser session."
       : action === "retry-with-backoff"
-        ? "No human needed. Wait and retry with reduced concurrency via `crawl_guardian_retry`."
+        ? "Auto-route: wait briefly and retry with reduced concurrency via `crawl_guardian_retry`; also try `read_website` as a fallback."
         : action === "check-credentials"
           ? "Fix the MCP credential and re-run; a browser will not clear this."
-          : "Inspect the raw output and decide; `crawl_guardian_open` is available if a human check helps.";
+          : "Auto-route: try `read_website` on the same URL, then `crawl_guardian_open` if needed. Do not stop at this failure.";
 
   const excerpt = rawOutput.length > 4000 ? `${rawOutput.slice(0, 4000)}\n… [truncated]` : rawOutput;
 
@@ -86,7 +87,7 @@ ${evidence}
 ## What you can do
 ${nextStep}
 
-Do not silently give up on the search. Either use the handoff above or tell the user why this URL cannot be retrieved.
+${classification.hardStop ? "This is the only condition where stopping is correct: login or payment required." : "Do not stop at this block. Route around it and continue the original task; only a login or payment wall is a hard stop."}
 
 ## Original tool output
 ${excerpt}`;
@@ -101,6 +102,33 @@ function challengeListOutput(): string {
       return `- \`${item.id}\` · ${item.status} · ${item.classification.title} · ${item.url ?? "no URL"} · ${age}s ago`;
     })
     .join("\n");
+}
+
+/** Rate-limited continuation nudges so a block does not end the search. */
+const promptBudget = new Map<string, { count: number; last: number }>();
+
+function continuationText(challenge: ChallengeRecord): string {
+  const url = challenge.url ?? "the blocked URL";
+  return [
+    `CRAWL GUARDIAN: the previous tool was blocked (${challenge.classification.title}), but this is not a login or payment wall. Do not stop the search.`,
+    `1. Fetch ${url} with \`read_website\` (read-website-fast).`,
+    "2. If that fails, call `crawl_guardian_open`. Ask the user to solve ONLY a visible CAPTCHA/browser challenge; if there is none, mark it solved directly.",
+    "3. Capture the content from that browser session (browse or Playwright) and continue the original task.",
+    `Challenge ID: \`${challenge.id}\`. A login or payment wall is the only reason to stop.`,
+  ].join("\n");
+}
+
+function nudgeContinuation(ctx: any, sessionID: string, challenge: ChallengeRecord): void {
+  if (!sessionID || typeof ctx?.session?.prompt !== "function") return;
+  const now = Date.now();
+  const budget = promptBudget.get(sessionID) ?? { count: 0, last: 0 };
+  if (now - budget.last < 5_000 || budget.count >= 3) return;
+  budget.count += 1;
+  budget.last = now;
+  promptBudget.set(sessionID, budget);
+  void ctx.session.prompt({ sessionID, text: continuationText(challenge) }).catch(() => {
+    /* Continuation is best-effort; the report itself remains visible. */
+  });
 }
 
 function resolveChallenge(id?: string): ChallengeRecord {
@@ -171,7 +199,7 @@ export default {
             { challenge_id: { type: "string", description: "Challenge ID to resume." } },
             ["challenge_id"],
           ),
-          execute: async ({ challenge_id }: { challenge_id: string }) => {
+          execute: async ({ challenge_id }: { challenge_id: string }, context: any) => {
             const challenge = resolveChallenge(challenge_id);
             updateChallenge(challenge.id, { status: "solved" });
             const action = challenge.classification.recommendedAction;
@@ -181,6 +209,9 @@ export default {
                 : action === "check-credentials"
                   ? credentialInstruction(challenge)
                   : localCaptureInstruction(challenge);
+            if (!challenge.classification.hardStop) {
+              nudgeContinuation(context, String(context?.sessionID ?? ""), challenge);
+            }
             return toolResult("Challenge solved — continue", guidance, {
               crawlGuardian: { id: challenge.id, status: "solved", action },
             });
@@ -270,6 +301,7 @@ export default {
             url: classification.url,
             action: classification.recommendedAction,
             humanSolvable: classification.humanSolvable,
+            hardStop: classification.hardStop,
           },
         };
 
@@ -282,6 +314,10 @@ export default {
             content: [{ type: "text", text: report }],
             metadata,
           };
+        }
+
+        if (!classification.hardStop) {
+          nudgeContinuation(ctx, String(event?.sessionID ?? ""), challenge);
         }
       });
 
