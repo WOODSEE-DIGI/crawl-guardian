@@ -107,8 +107,8 @@ function resolveChallenge(id?: string): ChallengeRecord {
   return challenge;
 }
 
-function toolResult(title: string, output: string, metadata: Record<string, unknown> = {}) {
-  return { title, output, metadata };
+function toolResult(_title: string, output: string, metadata: Record<string, unknown> = {}) {
+  return { content: [{ type: "text", text: output }], metadata };
 }
 
 const jsonInput = (properties: Record<string, unknown> = {}, required: string[] = []) => ({
@@ -277,9 +277,7 @@ export default {
           event.error.crawlGuardian = metadata.crawlGuardian;
         } else if (event) {
           event.result = {
-            ...(event.result && typeof event.result === "object" ? event.result : {}),
-            title: `${MARKER}: ${classification.title}`,
-            output: report,
+            content: [{ type: "text", text: report }],
             metadata,
           };
         }
