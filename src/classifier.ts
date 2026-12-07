@@ -217,9 +217,10 @@ export function classify(input: ClassifyInput): Classification {
   const webTool = WEB_TOOL.test(tool.toLowerCase());
   const url = safeUrl(findUrl(input.args) ?? findUrl(output));
 
-  if (!webTool && !/\b(?:401|403|429|500|502|503)\b/.test(output)) {
-    return noBlock(url);
-  }
+  // Only crawler/search tools are in scope. Inspecting arbitrary tool output
+  // (e.g. shell commands or file reads) produces false positives on data that
+  // merely contains a status-like number or a URL.
+  if (!webTool) return noBlock(url);
 
   const lower = output.toLowerCase();
   const perKind = new Map<BlockKind, { score: number; evidence: string[] }>();
@@ -249,7 +250,6 @@ export function classify(input: ClassifyInput): Classification {
 
   const shortOutput = output.length <= 3000;
   if (!shortOutput && !hasStatus) confidence -= 0.35;
-  if (!webTool && !hasStatus) confidence -= 0.5;
 
   if (webTool && perKind.size === 0 && errorLike) {
     perKind.set("unknown-block", { score: 0.35, evidence: ["tool returned an error"] });

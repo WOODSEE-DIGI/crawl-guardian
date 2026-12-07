@@ -116,6 +116,16 @@ describe("classify", () => {
     expect(result.isBlock).toBe(false);
   });
 
+  test("does not rewrite shell output that merely contains a URL and 500", () => {
+    const result = classify({
+      tool: "shell",
+      args: { command: "head -c 500 file.csv" },
+      output:
+        'Entity,Year,Source\n"Australian Energy Producers",2024,https://transparency.aec.gov.au/AnnualDonor/ReturnDetail?returnId=82589\n"$5,500 donated",...',
+    });
+    expect(result.isBlock).toBe(false);
+  });
+
   test("classifies a generic web tool error as unknown-block", () => {
     const result = classify({
       tool: "firecrawl_map",
