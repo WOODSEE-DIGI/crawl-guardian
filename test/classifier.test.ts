@@ -69,6 +69,16 @@ describe("classify", () => {
     expect(result.hardStop).toBe(true);
   });
 
+  test("does not treat an optional sign-in prompt as a hard stop", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://www.booking.com/searchresults.html?ss=Sydney" },
+      output: "Error: 403 Forbidden — sign in or register to save 10% on your booking",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.hardStop).toBe(false);
+  });
+
   test("does not treat robots.txt or ToS language as a hard stop", () => {
     const result = classify({
       tool: "firecrawl_scrape",
