@@ -1,0 +1,122 @@
+import { describe, expect, test } from "bun:test";
+import { classify } from "../src/classifier.ts";
+
+describe("classify", () => {
+  test("detects a Cloudflare JS challenge", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com/page" },
+      output: "<html><title>Just a moment...</title><div id='cf-browser-verification'></div></html>",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("js-challenge");
+    expect(result.humanSolvable).toBe(true);
+    expect(result.url).toBe("https://example.com/page");
+  });
+
+  test("detects a CAPTCHA widget", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com/login" },
+      output: '<div class="g-recaptcha" data-sitekey="x">Please verify you are human</div>',
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("captcha");
+    expect(result.recommendedAction).toBe("human-solve");
+  });
+
+  test("detects rate limiting and recommends retry", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com" },
+      output: "Error: HTTP 429 Too Many Requests — retry after 60 seconds",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("rate-limit");
+    expect(result.recommendedAction).toBe("retry-with-backoff");
+  });
+
+  test("detects an IP ban / 403", () => {
+    const result = classify({
+      tool: "read-website-fast",
+      args: { url: "https://example.com" },
+      output: "Error: 403 Forbidden — access denied from your IP",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("ip-ban");
+  });
+
+  test("detects authentication failures without offering browser solving", () => {
+    const result = classify({
+      tool: "firecrawl_search",
+      args: {},
+      output: "Error: 401 Unauthorized — invalid API key",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("auth");
+    expect(result.recommendedAction).toBe("check-credentials");
+    expect(result.humanSolvable).toBe(false);
+  });
+
+  test("detects timeouts", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com" },
+      output: "Error: request timed out after 30000ms",
+    });
+    expect(result.kind).toBe("timeout");
+    expect(result.recommendedAction).toBe("retry-with-backoff");
+  });
+
+  test("does not flag a normal article that merely mentions CAPTCHA", () => {
+    const longArticle =
+      "This is a long article about how CAPTCHA systems work and why recaptcha is used on many websites. ".repeat(
+        80,
+      );
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com/article" },
+      output: longArticle,
+    });
+    expect(result.isBlock).toBe(false);
+  });
+
+  test("does not flag a non-web tool containing the word captcha", () => {
+    const result = classify({
+      tool: "read",
+      args: { file_path: "src/CaptchaView.swift" },
+      output: "struct CaptchaView: View { ... }",
+    });
+    expect(result.isBlock).toBe(false);
+  });
+
+  test("classifies a generic web tool error as unknown-block", () => {
+    const result = classify({
+      tool: "firecrawl_map",
+      args: { url: "https://example.com" },
+      output: "Error: upstream connection reset",
+    });
+    expect(result.isBlock).toBe(true);
+    expect(result.kind).toBe("unknown-block");
+    expect(result.recommendedAction).toBe("manual-review");
+  });
+
+  test("redacts sensitive URL query parameters", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: { url: "https://example.com/a?api_key=SUPERSECRET&page=2" },
+      output: "Error: 403 Forbidden",
+    });
+    expect(result.url).toContain("api_key=REDACTED");
+    expect(result.url).not.toContain("SUPERSECRET");
+  });
+
+  test("finds a URL in the output when the args contain none", () => {
+    const result = classify({
+      tool: "firecrawl_scrape",
+      args: {},
+      output: "Could not scrape https://example.org/blocked (403 Forbidden)",
+    });
+    expect(result.url).toBe("https://example.org/blocked");
+  });
+});
