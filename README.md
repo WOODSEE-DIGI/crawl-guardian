@@ -30,7 +30,18 @@ Installed tools it applies to include `firecrawl-mcp`, `read-website-fast`, `pla
 
 ### Structured handoff
 
-`crawl_guardian_open` now returns exact steps for a browser-based handoff: open the URL in a `browse` tab, draw an orange border and alert banner with `browse.eval`, then call `browse.handoff` with a message and a **Continue** button. When the user presses Continue, the agent re-reads the tab and continues the task. This uses the existing `browse` MCP — no new dependencies. (Sites cannot be iframed into a normal web page because of frame-blocking headers, which is why this uses a real browser tab.)
+`crawl_guardian_open` now returns exact steps for a browser-based handoff: open the URL in a `browse` tab with `keepVisible: true, keepOpen: true`, draw an orange border and alert banner with `browse.eval`, then call `browse.handoff` with a message and a **Continue** button. When the user presses Continue, the agent re-reads the tab and continues the task. This uses the existing `browse` MCP — no new dependencies. (Sites cannot be iframed into a normal web page because of frame-blocking headers, which is why this uses a real browser tab.)
+
+Relevant `browse` settings (verify with `browse.settings()` while the extension is connected):
+
+| Setting | Current value | Effect on handoff |
+| --- | --- | --- |
+| `handoffNotifications` | `always` | System notification on every handoff (was `recording`: only while tab was recorded). |
+| `window` | `current` | Agent tabs open in your window, not a separate unfocused one. |
+| `grouping` / `groupCollapse` | `shared` / `auto` | Shared tab groups can be folded away; `keepVisible` in the handoff plan keeps this tab in front. |
+| `idleMinutes` | `10` | Agent tabs auto-close after 10 minutes idle; `keepOpen` prevents that. |
+
+Agent tabs never steal focus by design, so the notification plus the orange-bordered tab are the cues. The handoff tab lives in whichever browser the `browse` extension is paired with (a Chrome-family browser here, id `chrome-shootysacstudio`); if the extension is offline, no card can appear. Separately, `crawl_guardian_open` also calls macOS `open`, which uses your system default (Safari here) — that is a convenience tab, not the one with the Continue card.
 
 Classification drives the continuation:
 

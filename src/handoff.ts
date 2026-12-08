@@ -78,9 +78,11 @@ export function handoffPlan(challenge: ChallengeRecord): string {
   const message = `CRAWL GUARDIAN (${challenge.classification.title}): ${url}. Solve any visible challenge yourself, then press Continue.`;
   return [
     "Structured handoff — shows an alert banner/border and a Continue button:",
-    `1. browse.navigate({ url: ${JSON.stringify(url)}, group: "crawl-guardian" }) -> tab id`,
+    `1. browse.navigate({ url: ${JSON.stringify(url)}, group: "crawl-guardian-handoff", keepVisible: true, keepOpen: true }) -> tab id`,
+    "   Agent tabs open in the background by default; keepVisible keeps this one in front and keepOpen stops idle cleanup.",
     `2. browse.eval({ tab, expression: ${JSON.stringify(BORDER_EXPRESSION)} })`,
     `3. browse.handoff({ tab, message: ${JSON.stringify(message)}, timeoutSeconds: 600 })`,
+    "   Tell the user to watch for the system notification and the orange-bordered tab with the Continue card.",
     "4. If outcome is 'continued', use browse.snapshot({ tab }) / browse.eval to capture the page and continue the task.",
   ].join("\n");
 }
